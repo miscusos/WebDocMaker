@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Document Tool</title>
+<style>
+  :root{ --accent:#2a6df0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f5f5f5;
+    color: #222;
+  }
+  body.dark { background: #1e1e1e; color: #ddd; }
+  body.dark .toolbar, body.dark .settings, body.dark .footer { background: #2a2a2a; border-color: #444; }
+  body.dark .page { background: #2e2e2e; color: #ddd; border-color: #555; }
+  body.dark select, body.dark button, body.dark input[type="text"] { background: #3a3a3a; color: #ddd; border-color: #555; }
+  body.dark input.title { color: #ddd; border-color: #555; }
+
+  .toolbar {
+    background: #fff;
+    border-bottom: 1px solid #ccc;
+    padding: 8px 12px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  select, button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 6px 10px;
+    border: 1px solid #bbb;
+    background: #fafafa;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  button:hover, select:hover { background: #eee; }
+  button.active { background: #d6e4ff; border-color: #88a; }
+  button.toggle-active { background: #d6e4ff; border-color: #88a; }
+  .divider { width: 1px; height: 22px; background: #ccc; margin: 0 4px; }
+  .swatch-wrap { display: flex; align-items: center; gap: 4px; border: 1px solid #bbb; border-radius: 3px; padding: 4px 6px; background: #fafafa; }
+  .swatch-wrap label { font-size: 11px; color: #555; }
+  input[type="color"] { width: 24px; height: 22px; border: none; padding: 0; cursor: pointer; background: none; }
+
+  .settings {
+    background: #f0f0f0;
+    border-bottom: 1px solid #ccc;
+    padding: 10px 12px;
+    display: none;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .settings.open { display: flex; }
+  .settings .field { display: flex; flex-direction: column; gap: 3px; }
+  .settings .field label { font-size: 11px; color: #555; }
+  .settings .field-inline { display: flex; align-items: center; gap: 6px; }
+
+  .link-popover { position: relative; }
+  .link-box {
+    display: none; position: absolute; top: 38px; left: 0;
+    background: #fff; border: 1px solid #bbb; border-radius: 3px; padding: 8px;
+    gap: 6px; flex-direction: row; z-index: 30; box-shadow: 0 4px 10px rgba(0,0,0,.15);
+  }
+  .link-box.open { display: flex; flex-wrap: wrap; max-width: 320px; }
+  .link-box input { font-size: 12px; padding: 6px 8px; border-radius: 3px; border: 1px solid #bbb; width: 150px; }
+  #findBox { flex-wrap: wrap; max-width: 320px; }
+
+  .page-wrap { display: flex; flex-direction: column; align-items: center; padding: 24px 16px; gap: 0; }
+  .page-header-preview, .page-footer-preview {
+    width: 100%; max-width: 94vw; text-align: center; font-size: 11px; color: #888;
+    padding: 4px 0; min-height: 16px;
+  }
+  body.dark .page-header-preview, body.dark .page-footer-preview { color: #999; }
+  .doc-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 4px 8px; background: #fff; border: 1px solid #ddd; border-radius: 3px; font-size: 12px;
+  }
+  body.dark .doc-row { background: #3a3a3a; border-color: #555; }
+  .doc-row .doc-row-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-row button { padding: 3px 8px; font-size: 11px; }
+  .page {
+    background: #fff;
+    border: 1px solid #ccc;
+  }
+  input.title {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid #ccc;
+    font-size: 22px;
+    font-weight: bold;
+    padding: 4px 0 10px;
+    margin-bottom: 16px;
+    background: transparent;
+  }
+  input.title:focus { outline: none; border-bottom-color: #666; }
+  .body { min-height: 500px; font-size: 15px; line-height: 1.6; outline: none; }
+  .body h1 { font-size: 24px; margin: 0.6em 0 0.3em; color: var(--accent); }
+  .body h2 { font-size: 20px; margin: 0.6em 0 0.3em; color: var(--accent); }
+  .body h3 { font-size: 16px; margin: 0.6em 0 0.3em; color: var(--accent); }
+  .body p { margin: 0 0 0.8em; }
+  .body table { border-collapse: collapse; margin-bottom: 1em; }
+  .body table td { border: 1px solid #999; padding: 6px 8px; min-width: 24px; }
+  .body blockquote.doc-quote { border-left: 3px solid var(--accent); margin-left: 0; padding-left: 12px; color: #555; }
+  .body blockquote:not(.doc-quote) { margin: 0 0 0.8em 0; padding-left: 16px; }
+  .body pre { font-family: "Courier New", monospace; background: #f0f0f0; padding: 10px; border-radius: 3px; overflow-x: auto; }
+  body.dark .body pre { background: #1a1a1a; }
+  .body a { color: var(--accent); }
+  .body img { max-width: 100%; }
+  .body .pagebreak-marker { border-top: 2px dashed #999; margin: 24px 0; padding-top: 4px; font-size: 11px; color: #999; text-align: center; }
+  .body.columns-2 { column-count: 2; column-gap: 32px; }
+  .body.columns-3 { column-count: 3; column-gap: 24px; }
+  .body.dropcap p:first-of-type::first-letter { font-size: 3.2em; font-weight: bold; float: left; line-height: 0.85; padding-right: 6px; color: var(--accent); }
+  .body ul.todo-list { list-style: none; padding-left: 4px; }
+  .body ul.todo-list li { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
+  .body ul.todo-list li input[type="checkbox"] { margin-top: 4px; }
+  .body sup.footnote-ref { color: var(--accent); cursor: default; }
+  .body .footnotes { margin-top: 2em; padding-top: 0.6em; border-top: 1px solid #ccc; font-size: 0.85em; color: #555; }
+  body.dark .body .footnotes { border-color: #555; }
+
+  /* Outline / navigator panel */
+  .outline-panel {
+    position: fixed; top: 60px; right: 16px; width: 220px; max-height: 70vh; overflow-y: auto;
+    background: #fff; border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.15);
+    padding: 10px; font-size: 12px; z-index: 20; display: none;
+  }
+  .outline-panel.open { display: block; }
+  body.dark .outline-panel { background: #2a2a2a; border-color: #555; }
+  .outline-panel h4 { margin: 0 0 8px; font-size: 12px; color: #555; }
+  body.dark .outline-panel h4 { color: #aaa; }
+  .outline-item { display: block; width: 100%; text-align: left; background: none; border: none; padding: 4px 6px; cursor: pointer; border-radius: 3px; font-size: 12px; color: inherit; }
+  .outline-item:hover { background: #eef2ff; }
+  body.dark .outline-item:hover { background: #3a3a3a; }
+  .outline-item.lvl2 { padding-left: 18px; }
+  .outline-item.lvl3 { padding-left: 30px; color: #777; }
+  .outline-empty { color: #999; font-size: 12px; }
+
+  /* Modal (keyboard shortcuts / symbol picker) */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none;
+    align-items: center; justify-content: center; z-index: 50;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 6px; padding: 18px 20px; max-width: 420px; width: 90%;
+    max-height: 80vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  }
+  body.dark .modal-box { background: #2a2a2a; color: #ddd; }
+  .modal-box h3 { margin: 0 0 12px; font-size: 15px; }
+  .modal-box table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .modal-box td { padding: 4px 6px; border-bottom: 1px solid #eee; }
+  body.dark .modal-box td { border-color: #444; }
+  .modal-close { float: right; cursor: pointer; font-size: 14px; background: none; border: none; padding: 2px 6px; }
+  .symbol-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .symbol-grid button { font-size: 16px; padding: 6px 0; }
+
+  .autosave-indicator { font-size: 11px; color: #999; }
+  body.dark .autosave-indicator { color: #777; }
+
+  .footer {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 16px; font-size: 12px; color: #555;
+    border-top: 1px solid #ccc; background: #fff; flex-wrap: wrap; gap: 8px;
+  }
+  body.dark .footer { color: #aaa; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  #downloadDocBtn { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: bold; }
+  #downloadDocBtn:hover { opacity: 0.9; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button id="settingsToggle" title="Page setup, font, color, spacing">⚙ Page setup</button>
+  <button id="docsToggle" title="Save, load, and manage documents">📁 Documents</button>
+  <button id="openFileBtn" title="Import a .doc, .docx, or .html file">⤴ Open file</button>
+  <input type="file" id="openFileInput" accept=".doc,.docx,.html,.htm" style="display:none">
+  <div class="divider"></div>
+
+  <select id="fontSelect" title="Font (selected text)">
+    <option value="Arial">Arial</option>
+    <option value="Calibri">Calibri</option>
+    <option value="'Times New Roman'">Times New Roman</option>
+    <option value="Georgia">Georgia</option>
+    <option value="Verdana">Verdana</option>
+    <option value="'Courier New'">Courier New</option>
+  </select>
+  <select id="sizeSelect" title="Font size (selected text)">
+    <option value="8">8pt</option>
+    <option value="10">10pt</option>
+    <option value="12" selected>12pt</option>
+    <option value="14">14pt</option>
+    <option value="18">18pt</option>
+    <option value="24">24pt</option>
+    <option value="36">36pt</option>
+  </select>
+  <select id="styleSelect" title="Paragraph style">
+    <option value="<p>">Normal</option>
+    <option value="<h1>">Heading 1</option>
+    <option value="<h2>">Heading 2</option>
+    <option value="<h3>">Heading 3</option>
+    <option value="<blockquote>">Quote</option>
+    <option value="<pre>">Code</option>
+  </select>
+
+  <div class="divider"></div>
+  <button class="tool" data-cmd="bold"><b>B</b></button>
+  <button class="tool" data-cmd="italic"><i>I</i></button>
+  <button class="tool" data-cmd="underline"><u>U</u></button>
+  <button class="tool" data-cmd="strikeThrough"><s>S</s></button>
+  <button class="tool" data-cmd="superscript">x²</button>
+  <button class="tool" data-cmd="subscript">x₂</button>
+  <button id="clearFormatBtn" title="Clear formatting">Clear</button>
+  <button id="spellcheckBtn" title="Toggle spellcheck" class="toggle-active">Spellcheck: On</button>
+
+  <div class="divider"></div>
+  <div class="swatch-wrap">
+    <label for="textColor">Text</label>
+    <input type="color" id="textColor" value="#222222">
+  </div>
+  <div class="swatch-wrap">
+    <label for="highlightColor">Mark</label>
+    <input type="color" id="highlightColor" value="#fff59d">
+  </div>
+
+  <div class="divider"></div>
+  <button class="tool" data-cmd="justifyLeft">Left</button>
+  <button class="tool" data-cmd="justifyCenter">Center</button>
+  <button class="tool" data-cmd="justifyRight">Right</button>
+  <button class="tool" data-cmd="justifyFull">Justify</button>
+  <button class="tool" data-cmd="outdent">⇤</button>
+  <button class="tool" data-cmd="indent">⇥</button>
+
+  <div class="divider"></div>
+  <button class="tool" data-cmd="insertUnorderedList">• List</button>
+  <button class="tool" data-cmd="insertOrderedList">1. List</button>
+  <button id="insertTodoBtn" title="Insert a checklist">☑ Checklist</button>
+  <select id="caseSelect" title="Change text case (selected text)">
+    <option value="">Aa case…</option>
+    <option value="upper">UPPERCASE</option>
+    <option value="lower">lowercase</option>
+    <option value="title">Title Case</option>
+    <option value="sentence">Sentence case</option>
+  </select>
+
+  <div class="divider"></div>
+  <button id="insertTableBtn">Table</button>
+  <button id="insertHrBtn">Divider</button>
+  <button id="insertPageBreakBtn">Page break</button>
+  <button id="insertImageBtn">Image</button>
+  <button id="insertDateBtn" title="Insert today's date">📅 Date</button>
+  <div class="link-popover">
+    <button id="symbolBtn" title="Insert a special character">Ω Symbol</button>
+    <div class="link-box" id="symbolBox" style="flex-direction:column; align-items:stretch;">
+      <div class="symbol-grid" id="symbolGrid"></div>
+    </div>
+  </div>
+  <button id="insertFootnoteBtn" title="Insert a numbered footnote">Footnote</button>
+  <input type="file" id="imageInput" accept="image/*" style="display:none">
+  <div class="link-popover">
+    <button id="linkBtn">Link</button>
+    <div class="link-box" id="linkBox">
+      <input type="text" id="linkTextInput" placeholder="Text to display">
+      <input type="text" id="linkInput" placeholder="https://example.com">
+      <button id="linkApply">Add</button>
+      <button id="linkRemove" title="Remove link from selection">Unlink</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <select id="templateSelect" title="Insert a starting template">
+    <option value="">Insert template…</option>
+    <option value="letter">Business letter</option>
+    <option value="memo">Memo</option>
+    <option value="notes">Meeting notes</option>
+    <option value="resume">Resume</option>
+    <option value="report">Report</option>
+    <option value="invoice">Invoice</option>
+    <option value="coverletter">Cover letter</option>
+    <option value="agenda">Meeting agenda</option>
+    <option value="newsletter">Newsletter</option>
+  </select>
+  <select id="themeSelect" title="Apply a color/font theme preset">
+    <option value="">Theme preset…</option>
+    <option value="classic">Classic blue</option>
+    <option value="modern">Modern slate</option>
+    <option value="warm">Warm editorial</option>
+    <option value="mono">Mono minimal</option>
+    <option value="forest">Forest</option>
+  </select>
+  <button id="outlineToggle" title="Show document outline / heading navigator">☰ Outline</button>
+  <button id="shortcutsBtn" title="Keyboard shortcuts">⌨ Shortcuts</button>
+  <div class="link-popover">
+    <button id="findBtn">🔍 Find &amp; replace</button>
+    <div class="link-box" id="findBox">
+      <input type="text" id="findInput" placeholder="Find">
+      <input type="text" id="replaceInput" placeholder="Replace with">
+      <button id="findReplaceAllBtn">Replace all</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <button id="undoBtn" title="Undo">↶</button>
+  <button id="redoBtn" title="Redo">↷</button>
+</div>
+
+<div class="settings" id="settingsPanel">
+  <div class="field">
+    <label for="pageSize">Page size</label>
+    <select id="pageSize">
+      <option value="A4">A4</option>
+      <option value="Letter">Letter</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="orientation">Orientation</label>
+    <select id="orientation">
+      <option value="portrait">Portrait</option>
+      <option value="landscape">Landscape</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="margins">Margins</label>
+    <select id="margins">
+      <option value="1">Normal (1in)</option>
+      <option value="0.5">Narrow (0.5in)</option>
+      <option value="1.5">Wide (1.5in)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="lineSpacing">Line spacing</label>
+    <select id="lineSpacing">
+      <option value="1">Single</option>
+      <option value="1.15" selected>1.15</option>
+      <option value="1.5">1.5</option>
+      <option value="2">Double</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="docFont">Document font</label>
+    <select id="docFont">
+      <option value="Arial, Helvetica, sans-serif">Arial</option>
+      <option value="Calibri, sans-serif">Calibri</option>
+      <option value="'Times New Roman', serif">Times New Roman</option>
+      <option value="Georgia, serif">Georgia</option>
+      <option value="Verdana, sans-serif">Verdana</option>
+      <option value="'Courier New', monospace">Courier New</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="accentColor">Accent color (headings &amp; links)</label>
+    <input type="color" id="accentColor" value="#2a6df0">
+  </div>
+  <div class="field">
+    <label for="paperColor">Paper color</label>
+    <input type="color" id="paperColor" value="#ffffff">
+  </div>
+  <div class="field">
+    <label for="zoomSelect">Zoom</label>
+    <select id="zoomSelect">
+      <option value="0.75">75%</option>
+      <option value="0.9">90%</option>
+      <option value="1" selected>100%</option>
+      <option value="1.1">110%</option>
+      <option value="1.25">125%</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="headerText">Header text (every page)</label>
+    <input type="text" id="headerText" placeholder="e.g. Company name" style="width:160px;">
+  </div>
+  <div class="field">
+    <label for="footerText">Footer text (every page)</label>
+    <input type="text" id="footerText" placeholder="e.g. Confidential" style="width:160px;">
+  </div>
+  <div class="field">
+    <label for="pageNumbersToggle">Page numbers</label>
+    <div class="field-inline">
+      <input type="checkbox" id="pageNumbersToggle">
+      <label for="pageNumbersToggle">Add to footer (Word file only)</label>
+    </div>
+  </div>
+  <div class="field">
+    <label for="darkModeToggle">Editing view</label>
+    <div class="field-inline">
+      <input type="checkbox" id="darkModeToggle">
+      <label for="darkModeToggle">Dark mode (editor only)</label>
+    </div>
+  </div>
+  <div class="field">
+    <label for="columnsSelect">Layout columns</label>
+    <select id="columnsSelect">
+      <option value="1">Single column</option>
+      <option value="2">Two columns</option>
+      <option value="3">Three columns</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="dropCapToggle">Drop cap</label>
+    <div class="field-inline">
+      <input type="checkbox" id="dropCapToggle">
+      <label for="dropCapToggle">Decorative first letter</label>
+    </div>
+  </div>
+  <div class="field">
+    <label for="wordGoalInput">Word count goal</label>
+    <input type="text" id="wordGoalInput" placeholder="e.g. 500" style="width:80px;" inputmode="numeric">
+  </div>
+  <div class="field">
+    <label for="autosaveToggle">Autosave</label>
+    <div class="field-inline">
+      <input type="checkbox" id="autosaveToggle" checked>
+      <label for="autosaveToggle">Save draft every 30s</label>
+    </div>
+  </div>
+</div>
+
+<div id="importStatus" style="display:none; max-width:94vw; margin:8px auto 0; padding:8px 14px; border-radius:4px; font-size:12px; text-align:center;"></div>
+
+<div class="settings" id="docsPanel">
+  <div class="field">
+    <label>&nbsp;</label>
+    <div class="field-inline">
+      <button id="newDocBtn">New document</button>
+      <button id="saveDocBtn">Save</button>
+      <button id="saveAsDocBtn">Save as new</button>
+    </div>
+  </div>
+  <div class="field" style="min-width:240px; flex:1;">
+    <label id="docsStatus">No documents saved yet</label>
+    <div id="docsList" style="display:flex; flex-direction:column; gap:4px; max-height:140px; overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div class="outline-panel" id="outlinePanel">
+  <h4>Document outline</h4>
+  <div id="outlineContent" class="outline-empty">No headings yet — add Heading 1/2/3 styles to see them here.</div>
+</div>
+
+<div class="modal-overlay" id="shortcutsModal">
+  <div class="modal-box">
+    <button class="modal-close" id="shortcutsClose">✕</button>
+    <h3>Keyboard shortcuts</h3>
+    <table>
+      <tr><td><b>Ctrl/Cmd + B</b></td><td>Bold</td></tr>
+      <tr><td><b>Ctrl/Cmd + I</b></td><td>Italic</td></tr>
+      <tr><td><b>Ctrl/Cmd + U</b></td><td>Underline</td></tr>
+      <tr><td><b>Ctrl/Cmd + Z</b></td><td>Undo</td></tr>
+      <tr><td><b>Ctrl/Cmd + Shift + Z</b></td><td>Redo</td></tr>
+      <tr><td><b>Ctrl/Cmd + K</b></td><td>Insert link</td></tr>
+      <tr><td><b>Ctrl/Cmd + S</b></td><td>Save document</td></tr>
+      <tr><td><b>Ctrl/Cmd + F</b></td><td>Find &amp; replace</td></tr>
+      <tr><td><b>Ctrl/Cmd + Alt + 1/2/3</b></td><td>Heading 1 / 2 / 3</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="page-wrap">
+  <div class="page-header-preview" id="headerPreview"></div>
+  <div class="page" id="pageEl">
+    <input type="text" class="title" id="docTitle" value="Untitled Document">
+    <div class="body" id="docBody" contenteditable="true">
+      <h2>Example heading</h2>
+      <p>Type your document here. This sample heading and list are here so you can immediately see what the accent color, line spacing, and font settings below actually change — delete them whenever you're ready to write.</p>
+      <ul><li>First point</li><li>Second point</li></ul>
+    </div>
+  </div>
+  <div class="page-footer-preview" id="footerPreview"></div>
+</div>
+
+<div class="footer">
+  <div class="stats">
+    <span id="wordCount">0 words</span>
+    <span id="charCount">0 characters</span>
+    <span id="readTime">0 min read</span>
+    <span id="goalProgress" style="display:none;"></span>
+    <span class="autosave-indicator" id="autosaveIndicator"></span>
+  </div>
+  <div class="actions">
+    <button id="printBtn">Print / Save as PDF</button>
+    <button id="downloadTxtBtn">Download as Text (.txt)</button>
+    <button id="downloadMdBtn">Download as Markdown (.md)</button>
+    <button id="downloadHtmlBtn">Download as HTML (.html)</button>
+    <button id="downloadDocBtn">Download as Word (.doc)</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+const docTitle = document.getElementById('docTitle');
+const docBody = document.getElementById('docBody');
+const pageEl = document.getElementById('pageEl');
+const wordCount = document.getElementById('wordCount');
+const charCount = document.getElementById('charCount');
+const readTime = document.getElementById('readTime');
+
+/* ---------- Settings panel toggle ---------- */
+const settingsToggle = document.getElementById('settingsToggle');
+const settingsPanel = document.getElementById('settingsPanel');
+settingsToggle.addEventListener('click', () => {
+  settingsPanel.classList.toggle('open');
+  settingsToggle.classList.toggle('toggle-active', settingsPanel.classList.contains('open'));
+  docsPanel.classList.remove('open');
+  docsToggle.classList.remove('toggle-active');
+});
+
+const docsToggle = document.getElementById('docsToggle');
+const docsPanel = document.getElementById('docsPanel');
+docsToggle.addEventListener('click', () => {
+  docsPanel.classList.toggle('open');
+  docsToggle.classList.toggle('toggle-active', docsPanel.classList.contains('open'));
+  settingsPanel.classList.remove('open');
+  settingsToggle.classList.remove('toggle-active');
+  if (docsPanel.classList.contains('open')) refreshDocsList();
+});
+
+/* ---------- Saved documents (browser local storage) ---------- */
+const STORAGE_KEY = 'wordTool_savedDocs_v1';
+let currentDocId = null; // null = unsaved / new document
+
+function loadSavedDocs(){
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(e){ return []; }
+}
+function writeSavedDocs(docs){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(docs)); }
+  catch(e){ showImportStatus('Could not save: local storage is full or unavailable.', true); }
+}
+function captureCurrentDocState(){
+  return {
+    title: docTitle.value,
+    bodyHTML: docBody.innerHTML,
+    pageSize: pageSizeSel.value,
+    orientation: orientationSel.value,
+    margins: marginsSel.value,
+    lineSpacing: lineSpacingSel.value,
+    docFont: docFontSel.value,
+    accentColor: accentColorInput.value,
+    paperColor: paperColorInput.value,
+    headerText: headerTextInput.value,
+    footerText: footerTextInput.value,
+    pageNumbers: pageNumbersToggle.checked
+  };
+}
+function applyDocState(state){
+  docTitle.value = state.title || 'Untitled Document';
+  docBody.innerHTML = state.bodyHTML || '';
+  if (state.pageSize) pageSizeSel.value = state.pageSize;
+  if (state.orientation) orientationSel.value = state.orientation;
+  if (state.margins) marginsSel.value = state.margins;
+  if (state.lineSpacing) lineSpacingSel.value = state.lineSpacing;
+  if (state.docFont) docFontSel.value = state.docFont;
+  if (state.accentColor) accentColorInput.value = state.accentColor;
+  if (state.paperColor) paperColorInput.value = state.paperColor;
+  headerTextInput.value = state.headerText || '';
+  footerTextInput.value = state.footerText || '';
+  pageNumbersToggle.checked = !!state.pageNumbers;
+  applyLineSpacing(); applyDocFont(); applyAccent(); applyPaperColor();
+  applyHeaderFooterPreview(); applyPageVisual();
+  normalizeFontTags();
+  updateCounts();
+}
+function refreshDocsList(){
+  const docs = loadSavedDocs();
+  const docsList = document.getElementById('docsList');
+  const docsStatus = document.getElementById('docsStatus');
+  docsList.innerHTML = '';
+  docsStatus.textContent = docs.length
+    ? docs.length + (docs.length === 1 ? ' saved document' : ' saved documents')
+    : 'No documents saved yet';
+  docs.slice().sort((a,b) => b.updatedAt - a.updatedAt).forEach(doc => {
+    const row = document.createElement('div');
+    row.className = 'doc-row';
+    const name = document.createElement('span');
+    name.className = 'doc-row-name';
+    name.textContent = (doc.title || 'Untitled Document') + (doc.id === currentDocId ? '  (current)' : '');
+    name.title = new Date(doc.updatedAt).toLocaleString();
+    const loadBtn = document.createElement('button'); loadBtn.textContent = 'Load';
+    loadBtn.addEventListener('click', () => {
+      applyDocState(doc);
+      currentDocId = doc.id;
+      showImportStatus('Loaded "' + (doc.title || 'Untitled Document') + '".', false);
+      refreshDocsList();
+    });
+    const delBtn = document.createElement('button'); delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', () => {
+      if (!confirm('Delete "' + (doc.title || 'Untitled Document') + '"? This cannot be undone.')) return;
+      writeSavedDocs(loadSavedDocs().filter(d => d.id !== doc.id));
+      if (currentDocId === doc.id) currentDocId = null;
+      refreshDocsList();
+    });
+    row.appendChild(name); row.appendChild(loadBtn); row.appendChild(delBtn);
+    docsList.appendChild(row);
+  });
+}
+document.getElementById('newDocBtn').addEventListener('click', () => {
+  if (!confirm('Start a new document? Any unsaved changes will be lost.')) return;
+  currentDocId = null;
+  applyDocState({ title: 'Untitled Document', bodyHTML: '<p><br></p>' });
+  refreshDocsList();
+});
+document.getElementById('saveDocBtn').addEventListener('click', () => {
+  const docs = loadSavedDocs();
+  const state = captureCurrentDocState();
+  if (currentDocId) {
+    const idx = docs.findIndex(d => d.id === currentDocId);
+    if (idx !== -1) {
+      docs[idx] = Object.assign(docs[idx], state, { updatedAt: Date.now() });
+    } else {
+      currentDocId = null; // saved doc was deleted elsewhere; fall through to save-as behavior
+    }
+  }
+  if (!currentDocId) {
+    currentDocId = 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
+    docs.push(Object.assign({ id: currentDocId, createdAt: Date.now() }, state, { updatedAt: Date.now() }));
+  }
+  writeSavedDocs(docs);
+  showImportStatus('Saved "' + (state.title || 'Untitled Document') + '".', false);
+  refreshDocsList();
+});
+document.getElementById('saveAsDocBtn').addEventListener('click', () => {
+  const docs = loadSavedDocs();
+  const state = captureCurrentDocState();
+  currentDocId = 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
+  docs.push(Object.assign({ id: currentDocId, createdAt: Date.now() }, state, { updatedAt: Date.now() }));
+  writeSavedDocs(docs);
+  showImportStatus('Saved as a new document: "' + (state.title || 'Untitled Document') + '".', false);
+  refreshDocsList();
+});
+
+/* ---------- Import status banner ---------- */
+const importStatusEl = document.getElementById('importStatus');
+let importStatusTimer = null;
+function showImportStatus(msg, isError){
+  importStatusEl.textContent = msg;
+  importStatusEl.style.display = 'block';
+  importStatusEl.style.background = isError ? '#fdecea' : '#e6f4ea';
+  importStatusEl.style.color = isError ? '#a33' : '#256029';
+  importStatusEl.style.border = '1px solid ' + (isError ? '#f3b7b1' : '#b7e0c4');
+  clearTimeout(importStatusTimer);
+  importStatusTimer = setTimeout(() => { importStatusEl.style.display = 'none'; }, 6000);
+}
+
+/* ---------- Open / import a file (.doc exported by this tool, .docx, or .html) ---------- */
+const openFileBtn = document.getElementById('openFileBtn');
+const openFileInput = document.getElementById('openFileInput');
+openFileBtn.addEventListener('click', () => openFileInput.click());
+openFileInput.addEventListener('change', () => {
+  const file = openFileInput.files[0];
+  openFileInput.value = '';
+  if (!file) return;
+  const ext = file.name.toLowerCase().split('.').pop();
+  if (ext === 'docx') {
+    importDocx(file);
+  } else {
+    importHtmlBasedDoc(file); // covers .doc (exported by this tool) and .html/.htm
+  }
+});
+
+function fallbackTitleFromFilename(filename){
+  return filename.replace(/\.[^.]+$/, '') || 'Untitled Document';
+}
+
+// .doc files this tool exports are actually HTML under the hood (Word reads it that way too),
+// so the same parser works for both ".doc" (from this tool) and plain ".html" files.
+function importHtmlBasedDoc(file){
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const text = reader.result;
+      const parsed = new DOMParser().parseFromString(text, 'text/html');
+      const section = parsed.querySelector('.Section1') || parsed.body;
+      if (!section) throw new Error('No readable content found in this file.');
+
+      // Title: prefer the document <title>, otherwise the first heading in the content
+      let title = (parsed.querySelector('title')?.textContent || '').trim();
+      const firstHeading = section.querySelector('h1');
+      if (!title) title = (firstHeading?.textContent || '').trim();
+      if (!title) title = fallbackTitleFromFilename(file.name);
+
+      // Body: everything in the section except a leading heading that exactly matches the title
+      const bodyClone = section.cloneNode(true);
+      const clonedHeading = bodyClone.querySelector('h1');
+      if (clonedHeading && clonedHeading.textContent.trim() === title) clonedHeading.remove();
+      let bodyHTML = bodyClone.innerHTML.trim() || '<p><br></p>';
+
+      // Best-effort: pull header/footer text and page setup back out of the mso style block
+      const styleText = Array.from(parsed.querySelectorAll('style')).map(s => s.textContent).join('\n');
+      const headerNode = parsed.querySelector('[id="h1"]');
+      const footerNode = parsed.querySelector('[id="f1"]');
+      let headerText = (headerNode?.textContent || '').trim();
+      let footerText = (footerNode?.textContent || '').trim().replace(/\s*\|\s*Page.*$/i, '').replace(/Page\s*$/i, '').trim();
+      const pageNumbers = /Page\s*<span/i.test(footerNode ? footerNode.innerHTML : '') || /mso-field-code:\s*PAGE/i.test(footerNode ? footerNode.innerHTML : '');
+
+      const accentMatch = styleText.match(/h1\s*\{[^}]*color:\s*(#[0-9a-fA-F]{3,6})/);
+      const fontMatch = styleText.match(/body\s*\{[^}]*font-family:\s*([^;]+);/);
+      const lineHeightMatch = styleText.match(/line-height:\s*([0-9.]+)/);
+      const paperMatch = styleText.match(/body\s*\{[^}]*background:\s*(#[0-9a-fA-F]{3,6})/);
+      const pageMatch = styleText.match(/@page\s+Section1\s*\{size:\s*([0-9.]+)in\s+([0-9.]+)in;\s*margin:\s*([0-9.]+)in;\s*mso-page-orientation:\s*(\w+)/);
+
+      const state = {
+        title, bodyHTML, headerText, footerText, pageNumbers,
+        accentColor: accentMatch ? accentMatch[1] : accentColorInput.value,
+        docFont: fontMatch ? matchDocFontOption(fontMatch[1].trim()) : docFontSel.value,
+        lineSpacing: lineHeightMatch ? lineHeightMatch[1] : lineSpacingSel.value,
+        paperColor: paperMatch ? paperMatch[1] : '#ffffff'
+      };
+      if (pageMatch) {
+        const w = parseFloat(pageMatch[1]), orient = pageMatch[4];
+        state.pageSize = Math.abs(w - 8.5) < 0.05 ? 'Letter' : 'A4';
+        state.orientation = orient;
+        state.margins = pageMatch[3];
+      }
+
+      currentDocId = null; // imported file becomes a new local document until you Save
+      applyDocState(state);
+      showImportStatus('Imported "' + title + '". Use Save to add it to your saved documents.', false);
+    } catch (err) {
+      showImportStatus('Could not read that file: ' + err.message, true);
+    }
+  };
+  reader.onerror = () => showImportStatus('Could not read that file.', true);
+  reader.readAsText(file);
+}
+
+function matchDocFontOption(fontFamily){
+  const norm = fontFamily.replace(/['"]/g, '').toLowerCase();
+  const opts = Array.from(docFontSel.options);
+  const found = opts.find(o => o.value.toLowerCase().includes(norm.split(',')[0].trim()));
+  return found ? found.value : docFontSel.value;
+}
+
+function importDocx(file){
+  if (typeof mammoth === 'undefined') {
+    showImportStatus('The .docx import library failed to load. Check your network/internet connection and try again.', true);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    mammoth.convertToHtml({ arrayBuffer: reader.result })
+      .then(result => {
+        currentDocId = null;
+        applyDocState({ title: fallbackTitleFromFilename(file.name), bodyHTML: result.value || '<p><br></p>' });
+        let msg = 'Imported "' + fallbackTitleFromFilename(file.name) + '" from .docx.';
+        if (result.messages && result.messages.length) msg += ' Some formatting may not have carried over exactly.';
+        showImportStatus(msg, false);
+      })
+      .catch(err => showImportStatus('Could not import that .docx file: ' + err.message, true));
+  };
+  reader.onerror = () => showImportStatus('Could not read that file.', true);
+  reader.readAsArrayBuffer(file);
+}
+
+/* ---------- Basic formatting buttons ---------- */
+document.querySelectorAll('button.tool[data-cmd]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.execCommand(btn.dataset.cmd, false, null);
+    docBody.focus();
+    refreshActive();
+  });
+});
+
+function refreshActive(){
+  document.querySelectorAll('button.tool[data-cmd]').forEach(btn => {
+    try { btn.classList.toggle('active', document.queryCommandState(btn.dataset.cmd)); } catch(e){}
+  });
+}
+document.addEventListener('selectionchange', refreshActive);
+
+/* ---------- Paragraph style ---------- */
+document.getElementById('styleSelect').addEventListener('change', (e) => {
+  docBody.focus();
+  document.execCommand('formatBlock', false, e.target.value);
+  if (e.target.value === '<blockquote>') {
+    docBody.querySelectorAll('blockquote:not(.doc-quote)').forEach(el => el.classList.add('doc-quote'));
+  }
+});
+
+/* ---------- Font family (selected text) ---------- */
+document.getElementById('fontSelect').addEventListener('change', (e) => {
+  docBody.focus();
+  document.execCommand('fontName', false, e.target.value);
+});
+
+/* ---------- Font size (selected text), via legacy size -> pt conversion ---------- */
+const PT_BY_LEGACY = {'1':'8pt','2':'10pt','3':'12pt','4':'14pt','5':'18pt','6':'24pt','7':'36pt'};
+const LEGACY_BY_PT = {'8':'1','10':'2','12':'3','14':'4','18':'5','24':'6','36':'7'};
+function normalizeFontTags(){
+  docBody.querySelectorAll('font').forEach(f => {
+    const span = document.createElement('span');
+    if (f.hasAttribute('size')) span.style.fontSize = PT_BY_LEGACY[f.getAttribute('size')] || '12pt';
+    if (f.hasAttribute('color')) span.style.color = f.getAttribute('color');
+    if (f.hasAttribute('face')) span.style.fontFamily = f.getAttribute('face');
+    span.innerHTML = f.innerHTML;
+    f.replaceWith(span);
+  });
+}
+document.getElementById('sizeSelect').addEventListener('change', (e) => {
+  docBody.focus();
+  const legacy = LEGACY_BY_PT[e.target.value] || '3';
+  document.execCommand('fontSize', false, legacy);
+});
+
+/* ---------- Clear formatting ---------- */
+document.getElementById('clearFormatBtn').addEventListener('click', () => {
+  docBody.focus();
+  document.execCommand('removeFormat', false, null);
+  document.execCommand('formatBlock', false, '<p>');
+});
+
+/* ---------- Spellcheck toggle ---------- */
+const spellcheckBtn = document.getElementById('spellcheckBtn');
+docBody.spellcheck = true;
+spellcheckBtn.addEventListener('click', () => {
+  docBody.spellcheck = !docBody.spellcheck;
+  spellcheckBtn.textContent = 'Spellcheck: ' + (docBody.spellcheck ? 'On' : 'Off');
+  spellcheckBtn.classList.toggle('toggle-active', docBody.spellcheck);
+});
+
+/* ---------- Insert template ---------- */
+const TEMPLATES = {
+  letter:
+    '<p>Your Name<br>Your Address<br>City, State ZIP</p>' +
+    '<p>[Date]</p>' +
+    '<p>Recipient Name<br>Recipient Address<br>City, State ZIP</p>' +
+    '<p>Dear [Recipient],</p>' +
+    '<p>Write your message here.</p>' +
+    '<p>Sincerely,<br>Your Name</p>',
+  memo:
+    '<h2>Memo</h2>' +
+    '<p><b>To:</b> [Name]<br><b>From:</b> [Name]<br><b>Date:</b> [Date]<br><b>Re:</b> [Subject]</p>' +
+    '<hr>' +
+    '<p>Write your memo content here.</p>',
+  notes:
+    '<h2>Meeting Notes</h2>' +
+    '<p><b>Date:</b> [Date]<br><b>Attendees:</b> [Names]</p>' +
+    '<h3>Discussion</h3><ul><li>Point one</li></ul>' +
+    '<h3>Action items</h3><ul><li>Owner — task — due date</li></ul>'
+};
+document.getElementById('templateSelect').addEventListener('change', (e) => {
+  const key = e.target.value;
+  if (!key) return;
+  docBody.focus();
+  document.execCommand('insertHTML', false, TEMPLATES[key]);
+  e.target.value = '';
+  updateCounts();
+});
+
+/* ---------- Find & replace ---------- */
+const findBtn = document.getElementById('findBtn');
+const findBox = document.getElementById('findBox');
+const findInput = document.getElementById('findInput');
+const replaceInput = document.getElementById('replaceInput');
+findBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  findBox.classList.toggle('open');
+  if (findBox.classList.contains('open')) findInput.focus();
+});
+document.getElementById('findReplaceAllBtn').addEventListener('click', () => {
+  const find = findInput.value;
+  if (!find) return;
+  const replace = replaceInput.value;
+  const walker = document.createTreeWalker(docBody, NodeFilter.SHOW_TEXT, null);
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(node => {
+    if (node.nodeValue.indexOf(find) !== -1) {
+      node.nodeValue = node.nodeValue.split(find).join(replace);
+    }
+  });
+  updateCounts();
+});
+
+/* ---------- Text color / highlight ---------- */
+document.getElementById('textColor').addEventListener('input', (e) => {
+  docBody.focus();
+  document.execCommand('foreColor', false, e.target.value);
+});
+document.getElementById('highlightColor').addEventListener('input', (e) => {
+  docBody.focus();
+  let ok = false;
+  try { ok = document.execCommand('hiliteColor', false, e.target.value); } catch(err){}
+  if (!ok) { try { document.execCommand('backColor', false, e.target.value); } catch(err){} }
+});
+
+/* ---------- Undo / redo ---------- */
+document.getElementById('undoBtn').addEventListener('click', () => { docBody.focus(); document.execCommand('undo'); });
+document.getElementById('redoBtn').addEventListener('click', () => { docBody.focus(); document.execCommand('redo'); });
+
+/* ---------- Insert: table / hr / page break / image / link ---------- */
+document.getElementById('insertTableBtn').addEventListener('click', () => {
+  const rows = parseInt(prompt('Enter number of rows:', '3'));
+  if (isNaN(rows) || rows < 1) return;
+
+  const cols = parseInt(prompt('Enter number of columns:', '3'));
+  if (isNaN(cols) || cols < 1) return;
+
+  let tableHTML = '<table>';
+
+  for (let r = 0; r < rows; r++) {
+    tableHTML += '<tr>';
+
+    for (let c = 0; c < cols; c++) {
+      tableHTML += '<td><br></td>';
+    }
+
+    tableHTML += '</tr>';
+  }
+
+  tableHTML += '</table><p><br></p>';
+
+  docBody.focus();
+  document.execCommand('insertHTML', false, tableHTML);
+});
+document.getElementById('insertHrBtn').addEventListener('click', () => {
+  docBody.focus();
+  document.execCommand('insertHorizontalRule', false, null);
+});
+document.getElementById('insertPageBreakBtn').addEventListener('click', () => {
+  docBody.focus();
+  document.execCommand('insertHTML', false,
+    '<div class="pagebreak-marker" style="page-break-before:always;">Page break</div><p><br></p>');
+});
+
+const imageInput = document.getElementById('imageInput');
+document.getElementById('insertImageBtn').addEventListener('click', () => imageInput.click());
+imageInput.addEventListener('change', () => {
+  const file = imageInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    docBody.focus();
+    document.execCommand('insertImage', false, reader.result);
+  };
+  reader.readAsDataURL(file);
+  imageInput.value = '';
+});
+
+const linkBtn = document.getElementById('linkBtn');
+const linkBox = document.getElementById('linkBox');
+const linkInput = document.getElementById('linkInput');
+const linkTextInput = document.getElementById('linkTextInput');
+let savedSelection = null;
+function escapeHtml(str){
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+linkBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const sel = window.getSelection();
+  if (sel.rangeCount > 0) savedSelection = sel.getRangeAt(0).cloneRange();
+  // Pre-fill from an existing link under the cursor, otherwise from the current selection
+  let existingHref = '', existingText = '';
+  if (sel.anchorNode) {
+    const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    const a = el ? el.closest('a') : null;
+    if (a) { existingHref = a.getAttribute('href') || ''; existingText = a.textContent; }
+  }
+  if (!existingText) existingText = sel.toString();
+  linkInput.value = existingHref;
+  linkTextInput.value = existingText;
+  linkBox.classList.toggle('open');
+  if (linkBox.classList.contains('open')) { linkTextInput.focus(); linkTextInput.select(); }
+});
+function applyLink(){
+  const url = linkInput.value.trim();
+  if (!url) return;
+  const displayText = linkTextInput.value.trim() || url;
+  docBody.focus();
+  if (savedSelection) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedSelection);
+  }
+  // Use insertHTML with an explicit anchor so the visible text can differ from the URL
+  document.execCommand('insertHTML', false, '<a href="' + escapeHtml(url) + '" target="_blank">' + escapeHtml(displayText) + '</a>');
+  linkBox.classList.remove('open');
+  linkInput.value = '';
+  linkTextInput.value = '';
+  updateCounts();
+}
+document.getElementById('linkApply').addEventListener('click', applyLink);
+document.getElementById('linkRemove').addEventListener('click', () => {
+  docBody.focus();
+  if (savedSelection) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(savedSelection);
+  }
+  document.execCommand('unlink', false, null);
+  linkBox.classList.remove('open');
+  linkInput.value = '';
+  linkTextInput.value = '';
+});
+linkInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } });
+linkTextInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } });
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.link-popover')) {
+    linkBox.classList.remove('open');
+    findBox.classList.remove('open');
+  }
+});
+
+/* ---------- Page setup: size / orientation / margins / spacing / font / accent / paper / zoom / dark mode ---------- */
+const pageSizeSel = document.getElementById('pageSize');
+const orientationSel = document.getElementById('orientation');
+const marginsSel = document.getElementById('margins');
+const lineSpacingSel = document.getElementById('lineSpacing');
+const docFontSel = document.getElementById('docFont');
+const accentColorInput = document.getElementById('accentColor');
+const paperColorInput = document.getElementById('paperColor');
+const zoomSelect = document.getElementById('zoomSelect');
+const headerTextInput = document.getElementById('headerText');
+const footerTextInput = document.getElementById('footerText');
+const pageNumbersToggle = document.getElementById('pageNumbersToggle');
+const darkModeToggle = document.getElementById('darkModeToggle');
+const headerPreview = document.getElementById('headerPreview');
+const footerPreview = document.getElementById('footerPreview');
+
+function applyLineSpacing(){ docBody.style.lineHeight = lineSpacingSel.value; }
+function applyDocFont(){ docBody.style.fontFamily = docFontSel.value; docTitle.style.fontFamily = docFontSel.value; }
+function applyAccent(){ document.documentElement.style.setProperty('--accent', accentColorInput.value); }
+function applyPaperColor(){ pageEl.style.backgroundColor = paperColorInput.value; }
+function applyZoom(){ pageEl.style.transform = 'scale(' + zoomSelect.value + ')'; pageEl.style.transformOrigin = 'top center'; }
+function applyDarkMode(){ document.body.classList.toggle('dark', darkModeToggle.checked); }
+function applyHeaderFooterPreview(){
+  headerPreview.textContent = headerTextInput.value;
+  let footerText = footerTextInput.value;
+  if (pageNumbersToggle.checked) footerText += (footerText ? '  ·  ' : '') + 'Page 1 (auto-numbered in Word)';
+  footerPreview.textContent = footerText;
+}
+
+lineSpacingSel.addEventListener('change', applyLineSpacing);
+docFontSel.addEventListener('change', applyDocFont);
+accentColorInput.addEventListener('input', applyAccent);
+paperColorInput.addEventListener('input', applyPaperColor);
+zoomSelect.addEventListener('change', applyZoom);
+darkModeToggle.addEventListener('change', applyDarkMode);
+headerTextInput.addEventListener('input', applyHeaderFooterPreview);
+footerTextInput.addEventListener('input', applyHeaderFooterPreview);
+pageNumbersToggle.addEventListener('change', applyHeaderFooterPreview);
+applyLineSpacing();
+applyDocFont();
+applyAccent();
+applyPaperColor();
+applyHeaderFooterPreview();
+
+/* ---------- Page setup dimensions (inches) for export + live preview ---------- */
+function getPageDims(){
+  const sizes = { A4: [8.27, 11.69], Letter: [8.5, 11] };
+  let [w, h] = sizes[pageSizeSel.value] || sizes.A4;
+  if (orientationSel.value === 'landscape') [w, h] = [h, w];
+  return { width: w, height: h, margin: parseFloat(marginsSel.value) };
+}
+
+function applyPageVisual(){
+  const dims = getPageDims();
+  const scale = 78; // on-screen px per inch, so the page proxy matches the chosen size/orientation/margins
+  pageEl.style.width = Math.round(dims.width * scale) + 'px';
+  pageEl.style.maxWidth = '94vw';
+  pageEl.style.minHeight = Math.round(dims.height * scale) + 'px';
+  pageEl.style.padding = Math.round(dims.margin * scale) + 'px';
+}
+pageSizeSel.addEventListener('change', applyPageVisual);
+orientationSel.addEventListener('change', applyPageVisual);
+marginsSel.addEventListener('change', applyPageVisual);
+applyPageVisual();
+
+/* ---------- Word / character / reading-time counts ---------- */
+function updateCounts(){
+  const text = docBody.innerText.trim();
+  const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+  wordCount.textContent = words + (words === 1 ? ' word' : ' words');
+  charCount.textContent = text.length + (text.length === 1 ? ' character' : ' characters');
+  const minutes = Math.max(1, Math.round(words / 200));
+  readTime.textContent = words === 0 ? '0 min read' : minutes + ' min read';
+}
+docBody.addEventListener('input', () => { updateCounts(); normalizeFontTags(); });
+updateCounts();
+
+/* ---------- Download as Word (.doc) ---------- */
+document.getElementById('downloadDocBtn').addEventListener('click', () => {
+  normalizeFontTags();
+  const title = docTitle.value.trim() || 'Untitled Document';
+  const bodyHTML = docBody.innerHTML;
+  const dims = getPageDims();
+  const accent = accentColorInput.value;
+  const font = docFontSel.value;
+  const lineHeight = lineSpacingSel.value;
+  const paper = paperColorInput.value;
+  const headerText = headerTextInput.value.trim();
+  const footerText = footerTextInput.value.trim();
+  const showPageNumbers = pageNumbersToggle.checked;
+
+  const headerBlock = headerText
+    ? "<div style='mso-element:header' id='h1'><p style='text-align:center;margin:0;font-size:9pt;color:#666;'>" + headerText + "</p></div>"
+    : '';
+  const footerBlock = (footerText || showPageNumbers)
+    ? "<div style='mso-element:footer' id='f1'><p style='text-align:center;margin:0;font-size:9pt;color:#666;'>" +
+      footerText + (showPageNumbers ? (footerText ? ' &nbsp;|&nbsp; Page <span style="mso-field-code: PAGE"></span>' : 'Page <span style="mso-field-code: PAGE"></span>') : '') +
+      "</p></div>"
+    : '';
+  const pageSetupExtra = (headerText ? ' mso-header:h1;' : '') + ((footerText || showPageNumbers) ? ' mso-footer:f1;' : '');
+
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+    'xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+    '<head><meta charset="utf-8"><title>' + title + '</title>' +
+    '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View>' +
+    '<w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->' +
+    '<style>' +
+    '@page Section1 {size:' + dims.width + 'in ' + dims.height + 'in; margin:' + dims.margin + 'in;' +
+    ' mso-page-orientation:' + orientationSel.value + ';' + pageSetupExtra + '}' +
+    'div.Section1 {page:Section1;}' +
+    'body{font-family:' + font + ';font-size:12pt;line-height:' + lineHeight + ';color:#1c1c1c;background:' + paper + ';}' +
+    'h1{color:' + accent + ';font-size:22pt;font-weight:700;}' +
+    'h2{color:' + accent + ';font-size:16pt;font-weight:700;}' +
+    'h3{color:' + accent + ';font-size:13pt;font-weight:700;}' +
+    'blockquote{border-left:3px solid ' + accent + ';margin-left:0;padding-left:12px;color:#444;font-style:italic;}' +
+    'pre{font-family:"Courier New",monospace;background:#f0f0f0;padding:10px;}' +
+    'table{border-collapse:collapse;} table td{border:1px solid #888;padding:6px 8px;}' +
+    'a{color:' + accent + ';}' +
+    '.pagebreak-marker{page-break-before:always;border:none;font-size:0;line-height:0;}' +
+    '</style></head><body>' + headerBlock + footerBlock + '<div class="Section1">' +
+    '<h1>' + title + '</h1>' + bodyHTML +
+    '</div></body></html>';
+
+  const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (title.replace(/[\\/:*?"<>|]/g, '') || 'Untitled Document') + '.doc';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+
+/* ---------- Download as plain text ---------- */
+document.getElementById('downloadTxtBtn').addEventListener('click', () => {
+  const title = docTitle.value.trim() || 'Untitled Document';
+  const text = title + '\n\n' + docBody.innerText;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (title.replace(/[\\/:*?"<>|]/g, '') || 'Untitled Document') + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+
+/* ---------- Print / Save as PDF ---------- */
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+/* ---------- Extra templates ---------- */
+Object.assign(TEMPLATES, {
+  resume:
+    '<h1>Your Name</h1>' +
+    '<p>email@example.com &middot; (555) 555-5555 &middot; City, State</p>' +
+    '<h2>Summary</h2><p>Brief professional summary goes here.</p>' +
+    '<h2>Experience</h2>' +
+    '<p><b>Job Title</b> — Company Name <i>(Start – End)</i></p>' +
+    '<ul><li>Key accomplishment or responsibility</li><li>Key accomplishment or responsibility</li></ul>' +
+    '<h2>Education</h2><p><b>Degree</b> — School Name <i>(Year)</i></p>' +
+    '<h2>Skills</h2><p>Skill one, skill two, skill three</p>',
+  report:
+    '<h1>Report Title</h1>' +
+    '<p><b>Prepared by:</b> [Name] &nbsp;|&nbsp; <b>Date:</b> [Date]</p>' +
+    '<h2>Executive Summary</h2><p>Write a brief overview of the report.</p>' +
+    '<h2>Background</h2><p>Provide relevant context here.</p>' +
+    '<h2>Findings</h2><ul><li>Finding one</li><li>Finding two</li></ul>' +
+    '<h2>Recommendations</h2><ul><li>Recommendation one</li></ul>' +
+    '<h2>Conclusion</h2><p>Summarize the report.</p>',
+  invoice:
+    '<h1>Invoice</h1>' +
+    '<p><b>Invoice #:</b> 0001 &nbsp;|&nbsp; <b>Date:</b> [Date] &nbsp;|&nbsp; <b>Due:</b> [Date]</p>' +
+    '<p><b>Bill to:</b> [Client Name], [Client Address]</p>' +
+    '<table><tr><td><b>Description</b></td><td><b>Qty</b></td><td><b>Rate</b></td><td><b>Total</b></td></tr>' +
+    '<tr><td>Item or service</td><td>1</td><td>$0.00</td><td>$0.00</td></tr></table>' +
+    '<p style="text-align:right;"><b>Total due: $0.00</b></p>',
+  coverletter:
+    '<p>Your Name<br>Your Address<br>City, State ZIP</p><p>[Date]</p>' +
+    '<p>Hiring Manager<br>Company Name<br>Company Address</p>' +
+    '<p>Dear Hiring Manager,</p>' +
+    '<p>I am writing to express my interest in the [Job Title] position at [Company]. Write your opening here.</p>' +
+    '<p>Describe relevant experience and why you are a strong fit here.</p>' +
+    '<p>Thank you for your consideration. I look forward to discussing this opportunity further.</p>' +
+    '<p>Sincerely,<br>Your Name</p>',
+  agenda:
+    '<h2>Meeting Agenda</h2>' +
+    '<p><b>Date:</b> [Date] &nbsp;|&nbsp; <b>Time:</b> [Time] &nbsp;|&nbsp; <b>Location:</b> [Location]</p>' +
+    '<h3>Attendees</h3><p>[Names]</p>' +
+    '<h3>Agenda items</h3><ol><li>Item one (10 min)</li><li>Item two (10 min)</li></ol>' +
+    '<h3>Next steps</h3><p>[Notes]</p>',
+  newsletter:
+    '<h1 style="text-align:center;">Newsletter Title</h1>' +
+    '<p style="text-align:center;color:#777;">Issue #1 — [Date]</p><hr>' +
+    '<h2>Headline story</h2><p>Write your lead story here.</p>' +
+    '<h2>In other news</h2><ul><li>Short update one</li><li>Short update two</li></ul>' +
+    '<h2>Upcoming</h2><p>Mention upcoming events or dates.</p>'
+});
+
+/* ---------- Theme presets (bundles accent / font / paper) ---------- */
+const THEME_PRESETS = {
+  classic: { accent: '#2a6df0', paper: '#ffffff', font: "Arial, Helvetica, sans-serif" },
+  modern:  { accent: '#334155', paper: '#fafafa', font: "Calibri, sans-serif" },
+  warm:    { accent: '#b5651d', paper: '#fffaf2', font: "Georgia, serif" },
+  mono:    { accent: '#111111', paper: '#ffffff', font: "'Courier New', monospace" },
+  forest:  { accent: '#2f6e4f', paper: '#f5fbf6', font: "Verdana, sans-serif" }
+};
+document.getElementById('themeSelect').addEventListener('change', (e) => {
+  const t = THEME_PRESETS[e.target.value];
+  e.target.value = '';
+  if (!t) return;
+  accentColorInput.value = t.accent; applyAccent();
+  paperColorInput.value = t.paper; applyPaperColor();
+  docFontSel.value = t.font; applyDocFont();
+});
+
+/* ---------- Columns & drop cap ---------- */
+const columnsSelect = document.getElementById('columnsSelect');
+const dropCapToggle = document.getElementById('dropCapToggle');
+function applyColumns(){
+  docBody.classList.remove('columns-2', 'columns-3');
+  if (columnsSelect.value === '2') docBody.classList.add('columns-2');
+  if (columnsSelect.value === '3') docBody.classList.add('columns-3');
+}
+function applyDropCap(){ docBody.classList.toggle('dropcap', dropCapToggle.checked); }
+columnsSelect.addEventListener('change', applyColumns);
+dropCapToggle.addEventListener('change', applyDropCap);
+
+/* ---------- Word count goal ---------- */
+const wordGoalInput = document.getElementById('wordGoalInput');
+const goalProgress = document.getElementById('goalProgress');
+function applyGoalDisplay(words){
+  const goal = parseInt(wordGoalInput.value, 10);
+  if (!goal || goal <= 0) { goalProgress.style.display = 'none'; return; }
+  goalProgress.style.display = 'inline';
+  const pct = Math.min(100, Math.round((words / goal) * 100));
+  goalProgress.textContent = words + ' / ' + goal + ' words (' + pct + '%)';
+  goalProgress.style.color = words >= goal ? '#256029' : '#888';
+}
+wordGoalInput.addEventListener('input', () => updateCounts());
+
+/* ---------- Autosave ---------- */
+const AUTOSAVE_KEY = 'wordTool_autosaveDraft_v1';
+const autosaveToggle = document.getElementById('autosaveToggle');
+const autosaveIndicator = document.getElementById('autosaveIndicator');
+let autosaveTimer = null;
+function doAutosave(){
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(Object.assign(captureCurrentDocState(), { savedAt: Date.now() })));
+    autosaveIndicator.textContent = 'Draft autosaved ' + new Date().toLocaleTimeString();
+  } catch(e) { /* ignore quota errors for autosave */ }
+}
+function startAutosave(){
+  clearInterval(autosaveTimer);
+  if (autosaveToggle.checked) autosaveTimer = setInterval(doAutosave, 30000);
+}
+autosaveToggle.addEventListener('change', startAutosave);
+startAutosave();
+(function offerAutosaveRestore(){
+  try {
+    const draft = JSON.parse(localStorage.getItem(AUTOSAVE_KEY));
+    if (draft && draft.bodyHTML && confirm('An autosaved draft from ' + new Date(draft.savedAt).toLocaleString() + ' was found. Restore it?')) {
+      applyDocState(draft);
+    }
+  } catch(e) {}
+})();
+
+/* ---------- Text case transform ---------- */
+document.getElementById('caseSelect').addEventListener('change', (e) => {
+  const mode = e.target.value;
+  e.target.value = '';
+  if (!mode) return;
+  const sel = window.getSelection();
+  if (!sel.rangeCount || sel.isCollapsed) return;
+  const range = sel.getRangeAt(0);
+  const text = range.toString();
+  let out = text;
+  if (mode === 'upper') out = text.toUpperCase();
+  else if (mode === 'lower') out = text.toLowerCase();
+  else if (mode === 'title') out = text.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  else if (mode === 'sentence') out = text.toLowerCase().replace(/(^\s*\w|[.!?]\s*\w)/g, c => c.toUpperCase());
+  docBody.focus();
+  document.execCommand('insertText', false, out);
+  updateCounts();
+});
+
+/* ---------- Checklist / todo list ---------- */
+document.getElementById('insertTodoBtn').addEventListener('click', () => {
+  docBody.focus();
+  document.execCommand('insertHTML', false,
+    '<ul class="todo-list"><li><input type="checkbox"> <span>Task one</span></li>' +
+    '<li><input type="checkbox"> <span>Task two</span></li></ul><p><br></p>');
+});
+
+/* ---------- Insert date ---------- */
+document.getElementById('insertDateBtn').addEventListener('click', () => {
+  docBody.focus();
+  const dateStr = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  document.execCommand('insertText', false, dateStr);
+});
+
+/* ---------- Symbol picker ---------- */
+const SYMBOLS = ['©','®','™','§','¶','†','‡','•','…','–','—','′','″','°','±','×','÷','¼','½','¾',
+  '€','£','¥','¢','♥','★','☆','✓','✗','→','←','↑','↓','✉','☼','♪','♫','⚑','∞','≈','≠','≤','≥','µ','Ω','α','β'];
+const symbolGrid = document.getElementById('symbolGrid');
+SYMBOLS.forEach(sym => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = sym;
+  b.addEventListener('click', () => {
+    docBody.focus();
+    document.execCommand('insertText', false, sym);
+    document.getElementById('symbolBox').classList.remove('open');
+  });
+  symbolGrid.appendChild(b);
+});
+document.getElementById('symbolBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('symbolBox').classList.toggle('open');
+});
+
+/* ---------- Footnotes ---------- */
+let footnoteCounter = 0;
+document.getElementById('insertFootnoteBtn').addEventListener('click', () => {
+  docBody.focus();
+  footnoteCounter = docBody.querySelectorAll('sup.footnote-ref').length + 1;
+  const n = footnoteCounter;
+  document.execCommand('insertHTML', false, '<sup class="footnote-ref">[' + n + ']</sup>');
+  let footnotesDiv = docBody.querySelector('.footnotes');
+  if (!footnotesDiv) {
+    footnotesDiv = document.createElement('div');
+    footnotesDiv.className = 'footnotes';
+    footnotesDiv.innerHTML = '<p><b>Notes</b></p>';
+    docBody.appendChild(footnotesDiv);
+  }
+  const p = document.createElement('p');
+  p.textContent = '[' + n + '] ';
+  footnotesDiv.appendChild(p);
+  updateCounts();
+});
+
+/* ---------- Outline / heading navigator ---------- */
+const outlineToggle = document.getElementById('outlineToggle');
+const outlinePanel = document.getElementById('outlinePanel');
+const outlineContent = document.getElementById('outlineContent');
+function refreshOutline(){
+  const headings = docBody.querySelectorAll('h1, h2, h3');
+  if (!headings.length) {
+    outlineContent.innerHTML = '<div class="outline-empty">No headings yet — add Heading 1/2/3 styles to see them here.</div>';
+    return;
+  }
+  outlineContent.innerHTML = '';
+  headings.forEach((h, i) => {
+    const lvl = h.tagName.toLowerCase();
+    if (!h.id) h.id = 'outline-h-' + i;
+    const btn = document.createElement('button');
+    btn.className = 'outline-item ' + (lvl === 'h2' ? 'lvl2' : lvl === 'h3' ? 'lvl3' : '');
+    btn.textContent = h.textContent.trim() || '(untitled heading)';
+    btn.addEventListener('click', () => h.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    outlineContent.appendChild(btn);
+  });
+}
+outlineToggle.addEventListener('click', () => {
+  outlinePanel.classList.toggle('open');
+  outlineToggle.classList.toggle('toggle-active', outlinePanel.classList.contains('open'));
+  if (outlinePanel.classList.contains('open')) refreshOutline();
+});
+docBody.addEventListener('input', () => { if (outlinePanel.classList.contains('open')) refreshOutline(); });
+
+/* ---------- Keyboard shortcuts modal ---------- */
+const shortcutsModal = document.getElementById('shortcutsModal');
+document.getElementById('shortcutsBtn').addEventListener('click', () => shortcutsModal.classList.add('open'));
+document.getElementById('shortcutsClose').addEventListener('click', () => shortcutsModal.classList.remove('open'));
+shortcutsModal.addEventListener('click', (e) => { if (e.target === shortcutsModal) shortcutsModal.classList.remove('open'); });
+
+/* ---------- Global keyboard shortcuts ---------- */
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (!mod) return;
+  if (e.key.toLowerCase() === 's') { e.preventDefault(); document.getElementById('saveDocBtn').click(); }
+  else if (e.key.toLowerCase() === 'f' && document.activeElement && docBody.contains(document.activeElement)) {
+    e.preventDefault(); findBtn.click();
+  } else if (e.key.toLowerCase() === 'k') {
+    e.preventDefault(); linkBtn.click();
+  } else if (e.altKey && ['1','2','3'].includes(e.key)) {
+    e.preventDefault(); docBody.focus(); document.execCommand('formatBlock', false, '<h' + e.key + '>');
+  }
+});
+
+/* ---------- Markdown export ---------- */
+function htmlToMarkdown(node){
+  let md = '';
+  node.childNodes.forEach(child => { md += nodeToMarkdown(child); });
+  return md;
+}
+function nodeToMarkdown(node){
+  if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const tag = node.tagName.toLowerCase();
+  const inner = htmlToMarkdown(node);
+  switch (tag) {
+    case 'h1': return '\n# ' + inner.trim() + '\n\n';
+    case 'h2': return '\n## ' + inner.trim() + '\n\n';
+    case 'h3': return '\n### ' + inner.trim() + '\n\n';
+    case 'p': return inner.trim() + '\n\n';
+    case 'b': case 'strong': return '**' + inner + '**';
+    case 'i': case 'em': return '*' + inner + '*';
+    case 'u': return inner;
+    case 's': case 'strike': return '~~' + inner + '~~';
+    case 'a': return '[' + inner + '](' + (node.getAttribute('href') || '') + ')';
+    case 'img': return '![](' + (node.getAttribute('src') || '') + ')';
+    case 'br': return '\n';
+    case 'hr': return '\n---\n\n';
+    case 'blockquote': return '> ' + inner.trim().replace(/\n/g, '\n> ') + '\n\n';
+    case 'pre': return '```\n' + inner.trim() + '\n```\n\n';
+    case 'ul': {
+      let out = '';
+      node.querySelectorAll(':scope > li').forEach(li => { out += '- ' + htmlToMarkdown(li).trim() + '\n'; });
+      return out + '\n';
+    }
+    case 'ol': {
+      let out = ''; let i = 1;
+      node.querySelectorAll(':scope > li').forEach(li => { out += (i++) + '. ' + htmlToMarkdown(li).trim() + '\n'; });
+      return out + '\n';
+    }
+    case 'table': {
+      const rows = Array.from(node.querySelectorAll('tr'));
+      if (!rows.length) return '';
+      let out = '';
+      rows.forEach((row, ri) => {
+        const cells = Array.from(row.querySelectorAll('td,th')).map(c => htmlToMarkdown(c).trim().replace(/\|/g, '\\|'));
+        out += '| ' + cells.join(' | ') + ' |\n';
+        if (ri === 0) out += '| ' + cells.map(() => '---').join(' | ') + ' |\n';
+      });
+      return out + '\n';
+    }
+    default: return inner;
+  }
+}
+document.getElementById('downloadMdBtn').addEventListener('click', () => {
+  const title = docTitle.value.trim() || 'Untitled Document';
+  const md = '# ' + title + '\n\n' + htmlToMarkdown(docBody).replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (title.replace(/[\\/:*?"<>|]/g, '') || 'Untitled Document') + '.md';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+
+/* ---------- Plain HTML export (standalone, styled) ---------- */
+document.getElementById('downloadHtmlBtn').addEventListener('click', () => {
+  const title = docTitle.value.trim() || 'Untitled Document';
+  const accent = accentColorInput.value;
+  const font = docFontSel.value;
+  const paper = paperColorInput.value;
+  const lineHeight = lineSpacingSel.value;
+  const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title><style>' +
+    'body{font-family:' + font + ';background:' + paper + ';line-height:' + lineHeight + ';max-width:800px;margin:40px auto;padding:0 20px;color:#222;}' +
+    'h1,h2,h3{color:' + accent + ';} a{color:' + accent + ';} ' +
+    'table{border-collapse:collapse;} td{border:1px solid #999;padding:6px 8px;} ' +
+    'blockquote{border-left:3px solid ' + accent + ';margin-left:0;padding-left:12px;color:#555;} ' +
+    'pre{background:#f0f0f0;padding:10px;border-radius:3px;}' +
+    '</style></head><body><h1>' + title + '</h1>' + docBody.innerHTML + '</body></html>';
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (title.replace(/[\\/:*?"<>|]/g, '') || 'Untitled Document') + '.html';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+</script>
+</body>
+</html>
